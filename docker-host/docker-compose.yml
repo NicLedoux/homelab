@@ -1,0 +1,80 @@
+# Root Compose file for the Docker LXC on the main Proxmox host.
+#
+# Each service lives in its own file under compose/ and is pulled in with
+# `include:`. Secrets are Docker secrets read from files in $DOCKERDIR/secrets/
+# (never committed); everything else comes from .env (see .env.example).
+#
+# This repository holds a curated subset of the services that run here.
+
+########################### NETWORKS
+networks:
+  default:
+    driver: bridge
+  # Only containers that need the Docker API join this network,
+  # and they reach it through the filtering socket proxy.
+  socket_proxy:
+    name: socket_proxy
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.91.0/24
+  # Traefik and the services it routes to by container name
+  t3_proxy:
+    name: t3_proxy
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.90.0/24
+
+########################### SECRETS
+# One file per secret, mode 600, owned by root.
+secrets:
+  basic_auth_credentials:
+    file: $DOCKERDIR/secrets/basic_auth_credentials
+  cf_dns_api_token:
+    file: $DOCKERDIR/secrets/cf_dns_api_token
+  plex_claim:
+    file: $DOCKERDIR/secrets/plex_claim
+  authelia_jwt_secret:
+    file: $DOCKERDIR/secrets/authelia_jwt_secret
+  authelia_session_secret:
+    file: $DOCKERDIR/secrets/authelia_session_secret
+  authelia_storage_encryption_key:
+    file: $DOCKERDIR/secrets/authelia_storage_encryption_key
+  authelia_oidc_hmac_secret:
+    file: $DOCKERDIR/secrets/authelia_oidc_hmac_secret
+  authelia_oidc_private_key:
+    file: $DOCKERDIR/secrets/authelia_oidc_private_key
+  authelia_smtp_password:
+    file: $DOCKERDIR/secrets/authelia_smtp_password
+  crowdsec_bouncer_traefik_key:
+    file: $DOCKERDIR/secrets/crowdsec_bouncer_traefik_key
+  nextcloud_mariadb_root_password:
+    file: $DOCKERDIR/secrets/nextcloud_mariadb_root_password
+  nextcloud_mariadb_password:
+    file: $DOCKERDIR/secrets/nextcloud_mariadb_password
+  nextcloud_admin_password:
+    file: $DOCKERDIR/secrets/nextcloud_admin_password
+
+include:
+  # Edge and security
+  - compose/socket-proxy.yml
+  - compose/traefik.yml
+  - compose/authelia.yml
+  - compose/crowdsec.yml
+  - compose/redis.yml
+  - compose/gluetun.yml
+
+  # Media
+  - compose/plex.yml
+  - compose/audiobookshelf.yml
+
+  # Photos and files
+  - compose/immich.yml
+  - compose/nextcloud.yml
+
+  # Operations
+  - compose/homepage.yml
+  - compose/dozzle.yml
+  - compose/wud.yml
+  - compose/deunhealth.yml

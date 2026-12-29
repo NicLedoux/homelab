@@ -1,0 +1,17 @@
+http:
+  routers:
+    wud-rtr:
+      rule: "Host(`updates.{{env "DOMAINNAME_1"}}`)"
+      entryPoints:
+        - websecure-internal   # LAN only
+      middlewares:
+        - chain-authelia       # Authelia limits updates to group:admins
+      service: wud-svc
+      tls:
+        certResolver: dns-cloudflare
+        options: tls-opts@file
+  services:
+    wud-svc:
+      loadBalancer:
+        servers:
+          - url: "http://172.17.0.1:3002" # must match WUD_PORT in .env

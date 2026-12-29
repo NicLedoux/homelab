@@ -1,0 +1,18 @@
+http:
+  routers:
+    plex-rtr:
+      rule: "Host(`media.{{env "DOMAINNAME_1"}}`)"
+      entryPoints:
+        - websecure-external
+        - websecure-internal
+      middlewares:
+        - chain-authelia
+      service: plex-svc
+      tls:
+        certResolver: dns-cloudflare
+        options: tls-opts@file
+  services:
+    plex-svc:
+      loadBalancer:
+        servers:
+          - url: "http://10.20.30.20:32400"

@@ -1,0 +1,113 @@
+services:
+  # Traefik 3 - Reverse proxy and TLS termination
+  #
+  # Two sets of entry points:
+  #   web-internal / websecure-internal  :80 / :443  LAN clients (split DNS)
+  #   web-external / websecure-external  :81 / :444  internet traffic; the gateway
+  #                                                 forwards these, from Cloudflare IPs only
+  # A router listed on only websecure-internal is unreachable from the internet.
+  traefik:
+    container_name: traefik
+    image: traefik:3.6
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    profiles: ["core", "all"]
+    depends_on:
+      - socket-proxy
+    networks:
+      t3_proxy:
+        ipv4_address: 172.20.90.254
+      socket_proxy:
+    command: # CLI arguments
+      - --global.checkNewVersion=true
+      - --global.sendAnonymousUsage=false
+      - --entrypoints.web-external.address=:81
+      - --entrypoints.web-internal.address=:80
+      - --entrypoints.websecure-external.address=:444
+      - --entrypoints.websecure-internal.address=:443
+      - --entrypoints.traefik.address=:8080
+      - --entrypoints.websecure-external.http3=true
+      - --entrypoints.websecure-internal.http3=true
+      - --entrypoints.web-external.http.redirections.entrypoint.to=websecure-external
+      - --entrypoints.web-external.http.redirections.entrypoint.scheme=https
+      - --entrypoints.web-external.http.redirections.entrypoint.permanent=true
+      - --entrypoints.web-internal.http.redirections.entrypoint.to=websecure-internal
+      - --entrypoints.web-internal.http.redirections.entrypoint.scheme=https
+      - --entrypoints.web-internal.http.redirections.entrypoint.permanent=true
+      - --api=true
+      - --api.dashboard=true
+      # Allow these IPs to set the X-Forwarded-* headers - Cloudflare IPs: https://www.cloudflare.com/ips/
+      - --entrypoints.websecure-external.forwardedHeaders.trustedIPs=$CLOUDFLARE_IPS,$LOCAL_IPS
+      - --entrypoints.websecure-internal.forwardedHeaders.trustedIPs=$CLOUDFLARE_IPS,$LOCAL_IPS
+      - --log=true
+      - --log.filePath=/logs/traefik.log
+      - --log.level=INFO
+      - --accessLog=true
+      - --accessLog.filePath=/logs/access.log
+      - --accessLog.bufferingSize=100 # Configuring a buffer of 100 lines
+      - --accessLog.filters.statusCodes=204-299,400-499,500-599
+      - --providers.docker=true
+      - --providers.docker.endpoint=tcp://socket-proxy:2375 # Docker API only through the socket proxy
+      - --providers.docker.exposedByDefault=false
+      - --providers.docker.network=t3_proxy
+      - --entrypoints.websecure-external.http.tls=true
+      - --entrypoints.websecure-external.http.tls.options=tls-opts@file
+      - --entrypoints.websecure-internal.http.tls=true
+      - --entrypoints.websecure-internal.http.tls.options=tls-opts@file
+      # Add dns-cloudflare as default certresolver for all services. Also enables TLS and no need to specify on individual services
+      - --entrypoints.websecure-external.http.tls.certresolver=dns-cloudflare
+      - --entrypoints.websecure-internal.http.tls.certresolver=dns-cloudflare
+      - --entrypoints.websecure-external.http.tls.domains[0].main=$DOMAINNAME_1
+      - --entrypoints.websecure-external.http.tls.domains[0].sans=*.$DOMAINNAME_1
+      - --entrypoints.websecure-internal.http.tls.domains[0].main=$DOMAINNAME_1
+      - --entrypoints.websecure-internal.http.tls.domains[0].sans=*.$DOMAINNAME_1
+      - --providers.file.directory=/rules # Load dynamic configuration from one or more .toml or .yml files in a directory
+      - --providers.file.watch=true # Only works on top level files in the rules folder
+      - --certificatesResolvers.dns-cloudflare.acme.storage=/acme.json
+      - --certificatesResolvers.dns-cloudflare.acme.dnsChallenge.provider=cloudflare
+      - --certificatesResolvers.dns-cloudflare.acme.dnsChallenge.propagation.delaybeforechecks=120 # To delay DNS check and reduce LE hitrate
+      - --certificatesResolvers.dns-cloudflare.acme.dnsChallenge.propagation.disablechecks=true # Disabled self-check - socket_proxy network can't reach 1.1.1.1:53
+      # Plugins
+      #### GEOBLOCK ####
+      - --experimental.plugins.geoblock.modulename=github.com/nscuro/traefik-plugin-geoblock
+      - --experimental.plugins.geoblock.version=v0.14.0
+      #### THEMES ####
+      - --experimental.plugins.themepark.moduleName=github.com/packruler/traefik-themepark
+      - --experimental.plugins.themepark.version=v1.4.0
+      ### CROWDSEC BOUNCER ###
+      - --experimental.plugins.crowdsec.moduleName=github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
+      - --experimental.plugins.crowdsec.version=v1.6.0
+      ## REAL IP for Cloudflare ##
+      - --experimental.plugins.cloudflarewarp.modulename=github.com/BetterCorp/cloudflarewarp
+      - --experimental.plugins.cloudflarewarp.version=v1.3.3
+
+    ports:
+      - "80:80"
+      - "81:81"
+      - "443:443"
+      - "444:444"
+    volumes:
+      - $DOCKERDIR/appdata/traefik3/rules/$HOSTNAME:/rules
+      - $DOCKERDIR/appdata/traefik3/acme/acme.json:/acme.json
+      - $DOCKERDIR/logs/$HOSTNAME/traefik:/logs
+      - $DOCKERDIR/appdata/traefik3/plugins:/plugins-local # Geoblock database
+
+    environment:
+      - TZ=$TZ
+      - CF_DNS_API_TOKEN_FILE=/run/secrets/cf_dns_api_token
+      - HTPASSWD_FILE=/run/secrets/basic_auth_credentials # HTTP Basic Auth Credentials
+      - DOMAINNAME_1 # Passing the domain name to traefik container to be able to use the variable in rules.
+    secrets:
+      - cf_dns_api_token
+      - basic_auth_credentials
+      - crowdsec_bouncer_traefik_key
+    labels:
+      - "traefik.enable=true"
+      # HTTP Routers
+      - "traefik.http.routers.traefik-rtr.entrypoints=websecure-internal" # dashboard: LAN and VPN only
+      - "traefik.http.routers.traefik-rtr.rule=Host(`proxy.$DOMAINNAME_1`)"
+      # Services - API
+      - "traefik.http.routers.traefik-rtr.service=api@internal"
+      # Middlewares
+      - "traefik.http.routers.traefik-rtr.middlewares=chain-authelia@file" # For Authelia Authentication

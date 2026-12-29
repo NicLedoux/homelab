@@ -1,0 +1,17 @@
+http:
+  routers:
+    dozzle-rtr:
+      rule: "Host(`logs.{{env "DOMAINNAME_1"}}`)"
+      entryPoints:
+        - websecure-internal   # admin tool: LAN and VPN only
+      middlewares:
+        - chain-authelia
+      service: dozzle-svc
+      tls:
+        certResolver: dns-cloudflare
+        options: tls-opts@file
+  services:
+    dozzle-svc:
+      loadBalancer:
+        servers:
+          - url: "http://172.17.0.1:8081"

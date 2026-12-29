@@ -1,0 +1,9 @@
+tls:
+  options:
+    tls-opts:
+      minVersion: VersionTLS12
+      # X25519 first: the fastest curve and the one most clients prefer.
+      curvePreferences:
+        - X25519
+        - CurveP256
+        - CurveP384

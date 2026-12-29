@@ -1,0 +1,30 @@
+# Frigate NVR - runs in an unprivileged LXC on the second Proxmox node.
+# Deploy to /opt/frigate/docker-compose.yml, then: docker compose up -d
+services:
+  frigate:
+    container_name: frigate
+    image: ghcr.io/blakeblackshear/frigate:0.18.2   # pinned; WUD-style upgrades on purpose
+    restart: unless-stopped
+    stop_grace_period: 30s          # lets Frigate finish writing recordings on shutdown
+    shm_size: "512mb"               # docs: ~210MB for 2 cams @720p detect + ~50MB logs; 3 cams + headroom
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128   # Intel iGPU: VAAPI decode + OpenVINO detection
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /opt/frigate/config:/config
+      - /media/frigate:/media/frigate               # 1.8 TB NVMe (LXC bind mount)
+      - type: tmpfs                                 # docs: RAM cache for recording segments (default example is 1 GB)
+        target: /tmp/cache
+        tmpfs:
+          size: 2000000000   # 2 GB
+    ports:
+      - "8971:8971"          # authenticated UI/API (the only UI port exposed)
+      # 5000 deliberately NOT published: unauthenticated admin access
+      - "8554:8554"          # RTSP restream (Home Assistant / Scrypted); auth set in config.yml go2rtc section
+      - "8555:8555/tcp"      # WebRTC live view
+      - "8555:8555/udp"
+    environment:
+      FRIGATE_RTSP_USER: ${FRIGATE_RTSP_USER}
+      FRIGATE_RTSP_PASSWORD: ${FRIGATE_RTSP_PASSWORD}
+    env_file:
+      - .env                 # camera credentials live here, not in config.yml

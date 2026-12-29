@@ -1,0 +1,42 @@
+http:
+  routers:
+    calibre-web-rtr:
+      rule: "Host(`books.{{env "DOMAINNAME_1"}}`)"
+      entryPoints:
+        - websecure-external
+        - websecure-internal
+      middlewares:
+        - chain-authelia   # Authelia's rules bypass this host; Calibre-Web offers Authelia OIDC login, but its password login stays on
+      service: calibre-web-svc
+      tls:
+        certResolver: dns-cloudflare
+        options: tls-opts@file
+    calibre-web-kobo-rtr:
+      rule: "Host(`books.{{env "DOMAINNAME_1"}}`) && PathPrefix(`/kobo`)"
+      entryPoints:
+        - websecure-external
+        - websecure-internal
+      middlewares:
+        - chain-kobo
+      service: calibre-web-svc
+      tls:
+        certResolver: dns-cloudflare
+        options: tls-opts@file
+      priority: 10
+  middlewares:
+    kobo-headers:
+      headers:
+        customRequestHeaders:
+          X-Scheme: "https"
+    chain-kobo:
+      chain:
+        middlewares:
+          - middlewares-crowdsec-bouncer
+          - middlewares-geoblock
+          - middlewares-secure-headers
+          - kobo-headers
+  services:
+    calibre-web-svc:
+      loadBalancer:
+        servers:
+          - url: "http://172.17.0.1:8083"

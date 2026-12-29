@@ -1,0 +1,96 @@
+# AdGuard Home: relevant excerpt of /opt/AdGuardHome/AdGuardHome.yaml
+#
+# This is a reduced example, not a complete file. AdGuard Home writes the
+# full file itself; the real file holds the admin password hash and is never
+# committed (see .gitignore). Addresses and names are placeholders.
+
+dns:
+  bind_hosts:
+    - 0.0.0.0
+  port: 53
+  ratelimit: 20
+  refuse_any: true
+
+  # Unbound on the same Pi is the only upstream. No fallback resolvers,
+  # so no query ever leaves the network through a third-party resolver.
+  upstream_dns:
+    - 127.0.0.1:5335
+  upstream_mode: parallel
+  fallback_dns: []
+
+  # Used only to resolve upstream hostnames at startup (none are configured)
+  bootstrap_dns:
+    - 9.9.9.9
+    - 1.1.1.1
+
+  cache_size: 4194304
+  cache_optimistic: false
+
+  # DNSSEC is validated by Unbound, not here
+  enable_dnssec: false
+
+tls:
+  enabled: true
+  server_name: dns.example.com
+  certificate_path: /etc/letsencrypt/live/dns.example.com/fullchain.pem
+  private_key_path: /etc/letsencrypt/live/dns.example.com/privkey.pem
+
+querylog:
+  enabled: true
+  interval: 90d
+  size_memory: 1000
+
+statistics:
+  enabled: true
+  interval: 1d
+
+# Blocklists (a selection of the lists in use)
+filters:
+  - enabled: true
+    name: AdGuard DNS filter
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt
+  - enabled: true
+    name: OISD Blocklist Big
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_27.txt
+  - enabled: true
+    name: HaGeZi's Pro Blocklist
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_48.txt
+  - enabled: true
+    name: Phishing URL Blocklist (PhishTank and OpenPhish)
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_30.txt
+  - enabled: true
+    name: Malicious URL Blocklist (URLHaus)
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_11.txt
+  - enabled: true
+    name: Dandelion Sprout's Anti-Malware List
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_12.txt
+  - enabled: true
+    name: HaGeZi's Samsung Tracker Blocklist
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_61.txt
+  - enabled: true
+    name: HaGeZi's SmartTV Block List - LG
+    url: https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.lgwebos.txt
+
+# Split DNS: on the LAN, every service hostname resolves to the Docker host
+# (Traefik) directly instead of going out to Cloudflare and back.
+#
+# The custom rules below match example.com and every subdomain:
+#   - A records are answered with the Docker host's address.
+#   - HTTPS records are dropped, so browsers don't get Cloudflare's connection
+#     hints and try to reach Cloudflare anyway.
+#   - AAAA (IPv6) records come back empty, so devices can't pick a Cloudflare
+#     IPv6 address over the local one.
+user_rules:
+  - '||example.com^$dnstype=A,dnsrewrite=NOERROR;A;10.20.30.20'
+  - '||example.com^$dnstype=HTTPS'
+  - '||example.com^$dnstype=AAAA,dnsrewrite=NOERROR;;'
+
+# A few names point at devices that don't sit behind Traefik.
+filtering:
+  rewrites:
+    - domain: dns.example.com
+      answer: 10.20.30.53       # This Raspberry Pi
+    - domain: pve.example.com
+      answer: 10.20.30.10       # Proxmox host
+    - domain: ha.example.com
+      answer: 10.20.10.2        # Home Assistant VM (management VLAN)

@@ -1,0 +1,17 @@
+http:
+  middlewares:
+    middlewares-geoblock:
+      plugin:
+        geoblock:
+          enabled: true
+          databaseFilePath: /plugins-local/IP2LOCATION-LITE-DB1.IPV6.BIN
+          defaultAllow: false        # deny unless the country is listed
+          allowPrivate: true
+          disallowedStatusCode: 403
+          allowedCountries:          # ISO 3166-1 alpha-2 codes; real list not published
+            - XX
+            - XX
+          allowedIPBlocks:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16

@@ -1,0 +1,46 @@
+services:
+  # Homepage - dashboard with live status widgets for each service
+  #
+  # Widget credentials are passed as HOMEPAGE_VAR_* variables from .env and
+  # referenced in services.yaml as {{HOMEPAGE_VAR_...}}; they are never
+  # written into the dashboard config itself. Read-only accounts are used
+  # where the target supports them (Proxmox API tokens, UniFi view-only admin,
+  # Frigate viewer role).
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v2.7.0
+    container_name: homepage
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    profiles: ["apps", "all"]
+    networks:
+      - default       # reach app containers by name
+      - socket_proxy  # container status via socket-proxy:2375
+      - t3_proxy      # reach crowdsec:8080
+    ports:
+      - "172.17.0.1:$HOMEPAGE_PORT:3000"   # bridge only: reachable by Traefik, not by LAN clients
+    volumes:
+      - $DOCKERDIR/appdata/homepage:/app/config
+      - /home/user/ssd/music:/mnt/ssd:ro   # disk usage widgets
+      - /home/user/nas/media:/mnt/nas:ro
+    environment:
+      TZ: $TZ
+      PUID: $PUID
+      PGID: $PGID
+      HOMEPAGE_ALLOWED_HOSTS: dash.$DOMAINNAME_1
+      HOMEPAGE_VAR_PLEX_TOKEN: ${HOMEPAGE_VAR_PLEX}
+      HOMEPAGE_VAR_IMMICH_API_KEY: ${HOMEPAGE_VAR_IMMICH}
+      HOMEPAGE_VAR_AUDIOBOOKSHELF_API_KEY: ${HOMEPAGE_VAR_AUDIOBOOKSHELF}
+      HOMEPAGE_VAR_GLUETUN_API_KEY: ${HOMEPAGE_VAR_GLUETUN}
+      HOMEPAGE_VAR_CROWDSEC_USERNAME: ${HOMEPAGE_VAR_CROWDSEC_USERNAME}
+      HOMEPAGE_VAR_CROWDSEC_PASSWORD: ${HOMEPAGE_VAR_CROWDSEC_PASSWORD}
+      HOMEPAGE_VAR_WUD_TOKEN: ${HOMEPAGE_VAR_WUD_TOKEN}
+      HOMEPAGE_VAR_PROXMOX_TOKEN_ID: ${HOMEPAGE_VAR_PROXMOX_TOKEN_ID}
+      HOMEPAGE_VAR_PROXMOX_TOKEN_SECRET: ${HOMEPAGE_VAR_PROXMOX_TOKEN_SECRET}
+      HOMEPAGE_VAR_PROXMOX_MINI_TOKEN_ID: ${HOMEPAGE_VAR_PROXMOX_MINI_TOKEN_ID}
+      HOMEPAGE_VAR_PROXMOX_MINI_TOKEN_SECRET: ${HOMEPAGE_VAR_PROXMOX_MINI_TOKEN_SECRET}
+      HOMEPAGE_VAR_HOME_ASSISTANT_API_KEY: ${HOMEPAGE_VAR_HOME_ASSISTANT}
+      HOMEPAGE_VAR_FRIGATE_USERNAME: ${HOMEPAGE_VAR_FRIGATE_USERNAME}
+      HOMEPAGE_VAR_FRIGATE_PASSWORD: ${HOMEPAGE_VAR_FRIGATE_PASSWORD}
+      HOMEPAGE_VAR_UNIFI_USERNAME: ${HOMEPAGE_VAR_UNIFI_USERNAME}
+      HOMEPAGE_VAR_UNIFI_PASSWORD: ${HOMEPAGE_VAR_UNIFI_PASSWORD}

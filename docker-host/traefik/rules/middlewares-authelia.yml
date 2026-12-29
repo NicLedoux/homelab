@@ -1,0 +1,10 @@
+http:
+  middlewares:
+    middlewares-authelia:
+      forwardAuth:
+        address: "http://authelia:9091/api/verify?rd=https://login.{{env "DOMAINNAME_1"}}"
+        trustForwardHeader: true
+        maxResponseBodySize: 1048576   # cap Authelia's reply at 1 MB (Traefik 3.6 warns when unset)
+        authResponseHeaders:
+          - "Remote-User"
+          - "Remote-Groups"

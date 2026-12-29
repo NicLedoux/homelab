@@ -1,0 +1,21 @@
+services:
+  # Dozzle - Real-time Docker Log Viewer
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: dozzle
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    profiles: ["apps", "all"]
+    networks:
+      - default
+      - socket_proxy
+    ports:
+      - "172.17.0.1:$DOZZLE_PORT:8080"   # bridge only: reachable by Traefik, not by LAN clients
+    volumes:
+      - $DOCKERDIR/appdata/dozzle:/data
+    environment:
+      - DOZZLE_LEVEL=info
+      - DOZZLE_TAILSIZE=300
+      - DOZZLE_FILTER="status=running"
+      - DOCKER_HOST

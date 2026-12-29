@@ -1,0 +1,18 @@
+http:
+  routers:
+    immich-rtr:
+      rule: "Host(`photos.{{env "DOMAINNAME_1"}}`)"
+      entryPoints:
+        - websecure-external
+        - websecure-internal
+      middlewares:
+        - chain-authelia   # Authelia's rules bypass this host: Immich logs in through Authelia OIDC instead
+      service: immich-svc
+      tls:
+        certResolver: dns-cloudflare
+        options: tls-opts@file
+  services:
+    immich-svc:
+      loadBalancer:
+        servers:
+          - url: "http://172.17.0.1:2283"

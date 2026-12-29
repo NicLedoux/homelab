@@ -1,0 +1,30 @@
+services:
+  # WUD (What's Up Docker) - Docker Image Update Notification
+  wud:
+    image: getwud/wud:9.6.0
+    container_name: wud
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    profiles: ["apps", "all"]
+    networks:
+      - default
+      - socket_proxy
+    ports:
+      - "172.17.0.1:$WUD_PORT:3000"   # bridge only: reachable by Traefik, not by LAN clients
+    volumes:
+      # No docker.sock mount: WUD reads Docker through socket-proxy (WUD_WATCHER_LOCAL_HOST below)
+      - $DOCKERDIR/appdata/wud:/store
+    environment:
+      TZ: $TZ
+      # Talk to Docker through the existing socket-proxy instead of mounting docker.sock
+      WUD_WATCHER_LOCAL_HOST: socket-proxy
+      WUD_WATCHER_LOCAL_PORT: 2375
+      WUD_WATCHER_LOCAL_CRON: "0 */6 * * *"   # check every 6h (default is hourly)
+      WUD_WATCHER_LOCAL_WATCHALL: "true"      # include stopped containers too
+      # Docker Hub images on :latest (plex, komga, gluetun, dozzle...) need digest checks to detect updates.
+      # Off by default for Hub because of its pull rate limit (100 per 6h anonymous).
+      # ~13 Hub images x one scan per 6h stays far under that.
+      WUD_REGISTRY_HUB_PUBLIC_WATCHDIGEST: "true"
+      # Bootstrap admin: only needed on FIRST start (admin is now stored in /store/wud.sqlite).
+      # Re-enable both lines (and set them in .env) only to recover a lost admin password.

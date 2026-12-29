@@ -1,0 +1,29 @@
+http:
+  routers:
+    nextcloud-rtr:
+      rule: "Host(`files.{{env "DOMAINNAME_1"}}`)"
+      entryPoints:
+        - websecure-external   # reachable from outside (via Cloudflare)
+        - websecure-internal   # and on the LAN (AdGuard rewrite -> 10.20.30.20)
+      middlewares:
+        - chain-no-auth              # CrowdSec + geoblock + rate limit + headers; NO Authelia:
+                                     # Nextcloud's desktop/mobile/WebDAV clients can't pass a forward-auth login page.
+                                     # Protect with Nextcloud's own login + 2FA (and optionally Authelia OIDC later).
+        - middlewares-nextcloud-dav  # /.well-known/caldav|carddav -> /remote.php/dav (Nextcloud reverse-proxy docs)
+      service: nextcloud-svc
+      tls:
+        certResolver: dns-cloudflare
+        options: tls-opts@file
+  middlewares:
+    middlewares-nextcloud-dav:
+      redirectRegex:
+        regex: "https://(.*)/.well-known/(?:card|cal)dav"
+        replacement: "https://${1}/remote.php/dav"
+        permanent: true
+  services:
+    nextcloud-svc:
+      loadBalancer:
+        servers:
+          # Container name over t3_proxy (not 172.17.0.1:8084) so Nextcloud sees Traefik's
+          # fixed IP 172.20.90.254 as the sender and can trust its X-Forwarded-For header.
+          - url: "http://nextcloud:80"

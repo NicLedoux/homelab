@@ -1,0 +1,90 @@
+services:
+  # Docker socket proxies - filtered access to the Docker API
+  #
+  # No container except these two mounts /var/run/docker.sock. Clients reach
+  # them over the isolated socket_proxy network.
+  #
+  #   socket-proxy          read-only: list and inspect containers, images,
+  #                         networks and events. Used by Traefik, Homepage,
+  #                         Dozzle and What's Up Docker. POST is denied, so no
+  #                         client can create, start, stop or exec anything.
+  #   socket-proxy-restart  restart only, for deunhealth. Still POST=0;
+  #                         ALLOW_RESTARTS opens just the restart endpoint.
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.2
+    container_name: socket-proxy
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    profiles: ["core", "all"]
+    networks:
+      socket_proxy:
+        ipv4_address: 172.20.91.254
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    environment:
+      - LOG_LEVEL=warning
+      ## Granted by default
+      - EVENTS=1
+      - PING=1
+      - VERSION=1
+      ## Read-only sections the clients need
+      - CONTAINERS=1   # Traefik discovery, Homepage status, Dozzle logs, WUD
+      - IMAGES=1       # WUD
+      - INFO=1
+      - NETWORKS=1     # Traefik
+      ## Denied
+      - POST=0         # no writes of any kind
+      - ALLOW_START=0
+      - ALLOW_STOP=0
+      - ALLOW_RESTARTS=0
+      - AUTH=0
+      - SECRETS=0
+      - BUILD=0
+      - COMMIT=0
+      - CONFIGS=0
+      - DISTRIBUTION=0
+      - EXEC=0
+      - NODES=0
+      - PLUGINS=0
+      - SERVICES=0
+      - SESSION=0
+      - SWARM=0
+      - SYSTEM=0
+      - TASKS=0
+      - VOLUMES=0
+
+  socket-proxy-restart:
+    image: tecnativa/docker-socket-proxy:v0.4.2
+    container_name: socket-proxy-restart
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    profiles: ["core", "all"]
+    networks:
+      socket_proxy:
+        ipv4_address: 172.20.91.253
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    environment:
+      - LOG_LEVEL=warning
+      - EVENTS=1
+      - PING=1
+      - VERSION=1
+      - CONTAINERS=1       # list containers and read their health status
+      - ALLOW_RESTARTS=1   # the only write it allows
+      - POST=0
+      - ALLOW_START=0
+      - ALLOW_STOP=0
+      - EXEC=0
+      - IMAGES=0
+      - NETWORKS=0
+      - VOLUMES=0
