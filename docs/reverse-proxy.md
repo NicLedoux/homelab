@@ -18,6 +18,14 @@ After that, every public app gets the same checks in Traefik, in the same order:
 
 Several apps skip the Authelia step in front of them, because their phone, tablet or e-reader apps can't handle a login page in the middle. Immich and Audiobookshelf hand their login to Authelia instead, using OpenID Connect, with their own password login turned off, so they still need Authelia's two-factor. Nextcloud uses its own login, which also requires two-factor. Calibre-Web also offers a login through Authelia, but its own password login can't be turned off, and Kobo e-readers sync books using a private token in the address. All of them still go through CrowdSec, the country filter and the security headers, and all but the Kobo sync path go through the rate limit.
 
+## An app I wrote myself
+
+[Mise](https://github.com/NicLedoux/mise) is a recipe app I built, first for a class and then again properly. I run a copy at home for family and friends.
+
+I didn't want people to log in just to look up a recipe, but I also didn't want them to need another password to add one. So Traefik only puts Authelia in front of one address: the login link. Everything else is open to look at, but still goes through CrowdSec, the country filter and the rate limit. When someone taps "Log in", they go to Authelia and come straight back to the page they were on, already signed in.
+
+The part to get right was trust. Authelia passes the username along in a header, and anyone can type a header. So Traefik also adds a secret key to that one address, and Mise ignores the username unless the key is right. In testing, every attempt to sign in as someone else without the key was refused.
+
 ## Keeping the admin tools inside
 
 The dashboard, the log viewer and the update checker are only reachable from the home network. While working on this repo I found a gap: those apps were also open directly on the server's address, so anyone on the home network could open the log viewer without logging in. That has been fixed and now they only listen where Traefik can reach them. When I'm away, I connect over the VPN to access them.

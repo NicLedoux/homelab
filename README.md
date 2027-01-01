@@ -70,6 +70,7 @@ Access tiers:
 - **Public + SSO:** reachable from the internet, behind the full middleware chain and Authelia single sign-on (SSO).
 - **Public + OIDC:** same middleware chain, but the app hands its login to Authelia through OpenID Connect instead of a login page in front, so its phone apps keep working. The app's own password login is turned off, so Authelia's 2FA still applies.
 - **Public + app auth:** same middleware chain, but the app's own login instead of Authelia, because its desktop, phone or e-reader clients can't complete a login page in the middle.
+- **Public, SSO to make changes:** anyone can look around, behind the same CrowdSec, country filter and rate limit. Adding or changing something goes through Authelia.
 - **LAN only:** bound only to Traefik's internal entry point, so it is unreachable from the internet. I reach these over the VPN when I'm away.
 
 | Service                                                                          | Purpose                                                          | Access                                          |
@@ -84,6 +85,7 @@ Access tiers:
 | [Nextcloud](https://nextcloud.com/) | File sync, calendar, and contacts | Public + app auth (2FA) |
 | [Audiobookshelf](https://www.audiobookshelf.org/) | Audiobooks and podcasts | Public + OIDC |
 | [Calibre-Web Automated](https://github.com/crocodilestick/Calibre-Web-Automated) | E-book library with Kobo sync | Public + OIDC, password login still on (Kobo sync: device token) |
+| [Mise](https://github.com/NicLedoux/mise) | Recipe sharing app that I built | Public, SSO to make changes |
 | [Homepage](https://gethomepage.dev/)                                             | Dashboard with live status of every service                      | LAN only                                        |
 | [Dozzle](https://dozzle.dev/)                                                    | Container log viewer                                             | LAN only                                        |
 | [What's Up Docker](https://getwud.github.io/wud/)                                | Image update notifications                                       | LAN only                                        |
